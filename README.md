@@ -10,7 +10,7 @@ Malbolge MB Database es un laboratorio de compilación, ejecución e investigaci
 
 No ejecuta el código Python para capturar su salida, no necesita una VM MBIR para ejecutar el resultado y no depende de un runtime Python durante la ejecución del `.mb`.
 
-[Empezar](#empezar) · [Guía de uso](python/GUIA.md) · [Código del compilador](python/src/classic_compiler.py) · [Evidencia y veredicto](python/evidence/classic_compiler_v0/VERDICT.md)
+[Empezar](#empezar) · [Guía de uso](python/GUIA.md) · [Código del compilador](python/src/classic_compiler.py) · [Evidencia y veredicto](python/evidence/classic_compiler_v0/VERDICT.md) · [Índice de investigación](RESEARCH.md)
 
 ## De Python a Malbolge
 
