@@ -29,11 +29,18 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import machine_hell as MH  # noqa: E402
 from machine_hell import Emitter, eval_ir  # noqa: E402
 
+import ks_counter as KC  # noqa: E402
+
 ONE = MH.ONE
+VERIFY_STATES = 24
 
 
-def build_loop_machine(mode, seed_ks, seed_c, out_path, verbose=True, acc=False):
+def build_loop_machine(mode, seed_ks, seed_c, out_path, verbose=True, acc=False, ks="chain"):
+    """ks="chain": cadena original (periodo 1-2, conservada para reproducir la
+    evidencia previa). ks="ctr": keystream por contador (ks_counter.py); ahi
+    `ks` es el estado x del acumulador y `c` el contador."""
     assert mode in ("cipher", "decipher")
+    assert ks in ("chain", "ctr")
     if acc:
         from acc_emitter import AccEmitter  # noqa: PLC0415
         em = AccEmitter()
@@ -44,7 +51,16 @@ def build_loop_machine(mode, seed_ks, seed_c, out_path, verbose=True, acc=False)
     em.ir.append(("branch", None, eofw, None))
     branch_at = len(em.ir) - 1
     # --- netlist aritmetico de una vuelta ---
-    if mode == "cipher":
+    next_x = next_c = None
+    if ks == "ctr":
+        kw = em.gate("ks", "KSMASK")
+        if mode == "cipher":
+            answer = em.add("input", kw)
+        else:
+            answer = em.sub(em.add("input", "CDEC"), kw)
+        next_x = em.add(em.lrot("ks", KC.ROT), "c")
+        next_c = em.add("c", "CSTEP")
+    elif mode == "cipher":
         answer = em.add("input", "ks")
     else:
         answer = em.sub256("input", "ks")
@@ -59,13 +75,43 @@ def build_loop_machine(mode, seed_ks, seed_c, out_path, verbose=True, acc=False)
         "ks": seed_ks,
         "C256": 256,
     }
+    if ks == "ctr":
+        # dominio: los 257 inputs x estados (x, c) muestreados, incluidos los
+        # de desborde del acumulador y del contador
+        import random  # noqa: PLC0415
+        rng = random.Random(seed_ks * 59049 + seed_c)
+        states = [(seed_ks, seed_c), (0, 1), (59048, 59048), (59048, 59047), (0, 59048),
+                  (29524, 29524), (39365, 1)] + [(rng.randrange(59049), rng.randrange(1, 59049))
+                                                  for _ in range(VERIFY_STATES - 7)]
+        dom_in = list(range(256)) + [59048]
+        initial = {"input": [b for _ in states for b in dom_in],
+                   "ks": [x for x, _ in states for _ in dom_in],
+                   "c": [c for _, c in states for _ in dom_in],
+                   "highmask": HIGH_, "lowmask": LOW_, "eofmask1": 58680, "eofmask2": 29528,
+                   "KSMASK": KC.MASK, "CDEC": KC.DEC, "CSTEP": KC.STEP}
     final = eval_ir(em.ir, initial)
-    for x in range(256):
-        expect = (x + seed_ks) % 256 if mode == "cipher" else (x - seed_ks) % 256
-        if final[answer][x] % 256 != expect:
-            raise SystemExit(f"verificacion simbolica: x={x} ks={seed_ks} mode={mode}")
-    if verbose:
-        print(f"verificacion simbolica OK: {len(em.ir)} ops, mode={mode}, ks_seed={seed_ks}")
+    if ks == "ctr":
+        n = len(dom_in)
+        for si, (sx, sc) in enumerate(states):
+            k = KC.ks_word(sx)
+            nx, nc = KC.step(sx, sc)
+            for b in range(256):
+                got = final[answer][si * n + b]
+                expect = (b + k) % 256 if mode == "cipher" else (b - k) % 256
+                if got % 256 != expect or not 0 <= got < 59049:
+                    raise SystemExit(f"verificacion simbolica ctr: b={b} x={sx} c={sc} mode={mode}")
+            for j in range(n):
+                if final[next_x][si * n + j] != nx or final[next_c][si * n + j] != nc:
+                    raise SystemExit(f"verificacion simbolica ctr (estado): x={sx} c={sc}")
+        if verbose:
+            print(f"verificacion simbolica OK: {len(em.ir)} ops, mode={mode}, ks=ctr, estados={len(states)}")
+    else:
+        for x in range(256):
+            expect = (x + seed_ks) % 256 if mode == "cipher" else (x - seed_ks) % 256
+            if final[answer][x] % 256 != expect:
+                raise SystemExit(f"verificacion simbolica: x={x} ks={seed_ks} mode={mode}")
+        if verbose:
+            print(f"verificacion simbolica OK: {len(em.ir)} ops, mode={mode}, ks_seed={seed_ks}")
 
     STATE = MH.STATE
     STATE.clear()
@@ -93,12 +139,15 @@ def build_loop_machine(mode, seed_ks, seed_c, out_path, verbose=True, acc=False)
         if kind == "gate" and isinstance(b, str):
             uses[b] += 1
     uses[answer] += 1
+    for v in (next_x, next_c):
+        if v is not None:
+            uses[v] += 1
 
-    ks_c = {"ks", "c"}
+    ks_c = {"ks", "c", "KSMASK", "CDEC", "CSTEP"}
     PROTECTED = {"lowmask", "highmask", "eofmask1", "eofmask2", "input", "C256"} | ks_c
     physical = {"input": "input", "lowmask": "lowmask", "highmask": "highmask",
                 "eofmask1": "eofmask1", "eofmask2": "eofmask2", "C256": "C256",
-                "ks": "ks", "c": "c"}
+                "ks": "ks", "c": "c", "KSMASK": "KSMASK", "CDEC": "CDEC", "CSTEP": "CSTEP"}
     free = []
     STATE["nextslot"] = 0
 
@@ -194,11 +243,16 @@ def build_loop_machine(mode, seed_ks, seed_c, out_path, verbose=True, acc=False)
     MH.load(physical[answer])
     MH.emit(" OUT ?- R_OUT")
 
-    # avance del keystream, in-place (mismo idioma que la init de mascaras)
-    MH.load("c")
-    MH.call("ks", "crazy")          # mem[ks] = crazy(A=c, mem[ks])
-    MH.constant(1)
-    MH.call("c", "crazy")           # mem[c] = crazy(A=ONE, mem[c])
+    if ks == "ctr":
+        # estado nuevo calculado en el netlist: se copia a sus celdas
+        MH.copy(physical[next_x], "ks")
+        MH.copy(physical[next_c], "c")
+    else:
+        # avance del keystream, in-place (mismo idioma que la init de mascaras)
+        MH.load("c")
+        MH.call("ks", "crazy")          # mem[ks] = crazy(A=c, mem[ks])
+        MH.constant(1)
+        MH.call("c", "crazy")           # mem[c] = crazy(A=ONE, mem[c])
 
     # loop-back
     MH.emit(" MOVED LOOP_HEAD")
@@ -284,6 +338,12 @@ COUNTER9: Nop/Nop/Nop/Nop/Nop/Nop/Nop/Nop/MovD
             val = seed_ks
         elif var == "c":
             val = seed_c
+        elif var == "KSMASK":
+            val = KC.MASK
+        elif var == "CDEC":
+            val = KC.DEC
+        elif var == "CSTEP":
+            val = KC.STEP
         else:
             val = "C1"
         data += f"{var}: {val}\n"
@@ -302,6 +362,7 @@ COUNTER9: Nop/Nop/Nop/Nop/Nop/Nop/Nop/Nop/MovD
     meta = {
         "ops": len(em.ir),
         "mode": mode,
+        "ks": ks,
         "flags": len(STATE["flags"]),
         "variables": len(STATE["variables"]),
         "nextslot": STATE["nextslot"],
@@ -326,8 +387,11 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--acc", action="store_true",
                     help="gadgets por acumulador (acc_programs.json): sin copias de operandos vivos")
+    ap.add_argument("--ks", choices=["chain", "ctr"], default="chain",
+                    help="ctr: keystream por contador (ks_counter.py), periodo >= 59048")
     args = ap.parse_args()
-    build_loop_machine(args.mode, int(args.seed_ks, 0), int(args.seed_c, 0), args.out, acc=args.acc)
+    build_loop_machine(args.mode, int(args.seed_ks, 0), int(args.seed_c, 0), args.out, acc=args.acc,
+                       ks=args.ks)
 
 
 if __name__ == "__main__":
