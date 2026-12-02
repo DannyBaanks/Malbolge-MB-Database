@@ -1,0 +1,96 @@
+{
+ "claim_status": "DEMONSTRATED (cipher) / FAILED (decipher, spec)",
+ "milestone": "M6 emisor por acumulador + primera ejecucion real de la maquina LOOP",
+ "date": "2026-12-02",
+ "machines": {
+  "m6_cipher": {
+   "calls": 468,
+   "flags": 115,
+   "trace_ops": 140,
+   "layout_cells": 5565,
+   "min_addr": 51606,
+   "max_addr": 58690,
+   "hell_sha256": "baa3e9748d3a628886ceed4cb3116c3bcf4e553618ec3c4b95842ef088fc3f6b",
+   "exec": {
+    "input_bytes": 8,
+    "status": "HALT",
+    "steps": 759526,
+    "match": true,
+    "mismatches": 0
+   }
+  },
+  "m6_decipher": {
+   "calls": 835,
+   "flags": 159,
+   "trace_ops": 266,
+   "layout_cells": 9710,
+   "min_addr": 48410,
+   "max_addr": 58690,
+   "hell_sha256": "db1119ed378c0a8795d906410e595e851a6259b282e59ec07a52d2ec02235d1b",
+   "exec": {
+    "input_bytes": 8,
+    "status": "HALT",
+    "steps": 2038924,
+    "match": false,
+    "mismatches": 7
+   }
+  },
+  "m6acc_cipher": {
+   "calls": 253,
+   "flags": 51,
+   "trace_ops": 125,
+   "layout_cells": 2960,
+   "min_addr": 55272,
+   "max_addr": 58690,
+   "hell_sha256": "297c6368b09ac8424e157d43c07c65aee772273443d466f218dd8e57b83d11de",
+   "exec": {
+    "input_bytes": 256,
+    "status": "HALT",
+    "steps": 7211574,
+    "match": true,
+    "mismatches": 0,
+    "fill_and_a0_invariant": true
+   }
+  },
+  "m6acc_decipher": {
+   "calls": 526,
+   "flags": 111,
+   "trace_ops": 242,
+   "layout_cells": 6082,
+   "min_addr": 51512,
+   "max_addr": 58690,
+   "hell_sha256": "57d4c979a5cdbb2a5e49612fed34037df6142c1992970c5cbc169da97ffa8418",
+   "exec": {
+    "input_bytes": 8,
+    "status": "HALT",
+    "steps": 904030,
+    "match": false,
+    "mismatches": 7
+   }
+  }
+ },
+ "fixes": [
+  "boolean_operands trataba toda constante a como booleana: TWO no lo es y la copia f1(b) corrompia gate(2, b_vivo). La M6 original nunca habia ejecutado (solo verificacion simbolica).",
+  "LOOP_HEAD se alcanzaba por MOVED sin R_MOVED: la vuelta del bucle rompia la celda MOVED."
+ ],
+ "decipher_spec_issue": "sub256 = x + 256 - ks sobre palabras de 10 trits: con ks >= 257 se envuelve mod 59049 (no multiplo de 256). La autoverificacion solo probaba ks=semilla.",
+ "keystream_chains": {
+  "maquina: ks=crazy(c,ks); c=crazy(ONE,c)": {
+   "seeds": 21,
+   "steady_distinct_min": 1,
+   "steady_distinct_max": 2
+  },
+  "host (evidencia previa): ks=crazy(ks,rot(c)); c=rot(c)": {
+   "seeds": 21,
+   "steady_distinct_min": 10,
+   "steady_distinct_max": 10
+  },
+  "nativa alternativa: ks=crazy(c,ks); c=rot(c)": {
+   "seeds": 21,
+   "steady_distinct_min": 10,
+   "steady_distinct_max": 20
+  }
+ },
+ "keystream_note": "La evidencia previa (machine_loop_circuits.json, distinct_in_16=16) midio la cadena de host, no la que emite la maquina (T24: operandos cruzados). Toda cadena crazy/rot de dos palabras tiene periodo estacionario corto.",
+ "method": "layout_run.py: layout LMAO cargado en memoria, estado post-instalador (d=ENTRY, JMP). No es una imagen Classic instalable: el layout aun excede el presupuesto del instalador."
+}

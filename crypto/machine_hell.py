@@ -368,7 +368,7 @@ def emit_hell(em, answers, n, initial, final, out_path):
     for ix, op in enumerate(em.ir):
         if op[0] == "branch":
             continue
-        boolean_operands[ix] = boolean_words(words(op[2])) if not isinstance(op[2], int) else True
+        boolean_operands[ix] = boolean_words(words(op[2]))  # constantes tambien: TWO no es booleano
 
     uses = Counter()
     for kind, dst, a, b in em.ir:

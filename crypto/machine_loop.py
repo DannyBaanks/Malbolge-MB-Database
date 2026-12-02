@@ -32,9 +32,13 @@ from machine_hell import Emitter, eval_ir  # noqa: E402
 ONE = MH.ONE
 
 
-def build_loop_machine(mode, seed_ks, seed_c, out_path, verbose=True):
+def build_loop_machine(mode, seed_ks, seed_c, out_path, verbose=True, acc=False):
     assert mode in ("cipher", "decipher")
-    em = Emitter()
+    if acc:
+        from acc_emitter import AccEmitter  # noqa: PLC0415
+        em = AccEmitter()
+    else:
+        em = Emitter()
     # --- rama EOF sobre input (receta/mascaras de la maquina de referencia) ---
     eofw = em.eof_analysis()
     em.ir.append(("branch", None, eofw, None))
@@ -80,7 +84,7 @@ def build_loop_machine(mode, seed_ks, seed_c, out_path, verbose=True):
     for ix, op in enumerate(em.ir):
         if op[0] == "branch":
             continue
-        boolean_operands[ix] = boolean_words(words(op[2])) if not isinstance(op[2], int) else True
+        boolean_operands[ix] = boolean_words(words(op[2]))  # constantes tambien: TWO no es booleano
 
     uses = Counter()
     for kind, dst, a, b in em.ir:
@@ -122,7 +126,8 @@ def build_loop_machine(mode, seed_ks, seed_c, out_path, verbose=True):
         MH.clear(mv)
         MH.load(cv)
         MH.call(mv, "crazy")
-    MH.emit("LOOP_HEAD:")
+    # LOOP_HEAD se alcanza SIEMPRE por MOVED (prologo y vuelta), asi que lleva su R_MOVED
+    MH.emit(" MOVED LOOP_HEAD\n}\n{\nLOOP_HEAD:\n R_MOVED")
     MH.clear("aux")
     MH.clear("input")
     MH.emit(" IN ?- R_IN")
@@ -319,8 +324,10 @@ def main():
     ap.add_argument("--seed-ks", default="42")
     ap.add_argument("--seed-c", default="15")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--acc", action="store_true",
+                    help="gadgets por acumulador (acc_programs.json): sin copias de operandos vivos")
     args = ap.parse_args()
-    build_loop_machine(args.mode, int(args.seed_ks, 0), int(args.seed_c, 0), args.out)
+    build_loop_machine(args.mode, int(args.seed_ks, 0), int(args.seed_c, 0), args.out, acc=args.acc)
 
 
 if __name__ == "__main__":

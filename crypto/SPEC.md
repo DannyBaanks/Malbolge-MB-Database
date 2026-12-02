@@ -189,3 +189,49 @@ maquina especializada es resolver el presupuesto del instalador:
   (c) o acceptance de imagenes multi-imagen por contenedor.
 Estimacion: ~39-45 gates de encapsulación (circuitos +1/-1 duales + test de
 contador) => ~1.000-1.300 celdas, en el filo del presupuesto medido.
+
+## 7b. M6 — emisor por acumulador y primera ejecucion real (2026-12-02)
+
+Evidencia: `evidence/m6_acc_emitter.json` (regenerable: `python3 crypto/m6_acc_evidence.py`).
+
+**Correccion de la palanca del muro.** El emisor de referencia no gasta 22
+celdas/gate: medido con LMAO gasta 35,2 celdas/op (1.090 celdas / 31 ops). Los
+dos emisores pagan lo mismo por llamada (~12 celdas); el coste lo decide
+cuantas llamadas se emiten por op, y eso lo deciden las COPIAS: `gate(a, b)`
+escribe sobre b, asi que cada b todavia vivo se copia (3-5 llamadas extra).
+Compartir flags no ataca eso (la referencia usa el mismo esquema de flags).
+
+**Emisor por acumulador** (`acc_search.py` -> `acc_programs.json`,
+`acc_emitter.py`, `machine_loop.py --acc`): Dijkstra exacto sobre tablas de
+verdad por trit con el modelo de coste del emisor; los valores vivos (input,
+ks, G, P, selector del ripple) solo entran como operando a. El selector del
+ripple depende solo de (G, P) y se comparte entre los 9 pasos.
+
+| Maquina M6 | celdas | llamadas | ejecucion real |
+|---|---|---|---|
+| cipher, emisor original | 5.565 | 468 | 8/8 bytes, HALT (759.526 pasos) |
+| cipher, `--acc` | **2.960** (-47 %) | 253 | **256/256 bytes**, HALT (7,2M pasos; 3,3x menos pasos/byte) |
+| decipher, emisor original | 9.710 | 835 | 1/8 bytes (ver abajo) |
+| decipher, `--acc` (resta con kit original) | 6.082 | 526 | 1/8 bytes (ver abajo) |
+
+Ejecucion: `layout_run.py` carga el layout de LMAO en memoria y arranca en el
+estado post-instalador (d=ENTRY, JMP). No es una imagen Classic instalable:
+2.960 celdas siguen por encima del presupuesto (~1.000).
+
+**Bugs encontrados al ejecutar por primera vez** (la M6 solo tenia
+verificacion simbolica del IR, que no ve la emision):
+1. `boolean_operands` daba por booleana toda constante a; TWO no lo es y la
+   copia f1(b) corrompia `gate(2, b_vivo)` (tambien en `machine_hell.py`).
+2. `LOOP_HEAD` se alcanzaba por MOVED sin `R_MOVED`.
+
+**NOT_DEMONSTRATED / FAILED:**
+- decipher: `x + 256 - ks` sobre palabras de 10 trits se envuelve mod 59049
+  (no multiplo de 256) con ks >= 257. La autoverificacion solo probaba
+  ks=semilla. Falla igual con ambos emisores: es de especificacion.
+- keystream en VM: la cadena que emite la maquina
+  (`ks = crazy(c, ks); c = crazy(ONE, c)`) cae a periodo 1-2 en ~3 pasos
+  (21 semillas). El `distinct_in_16 = 16` de `machine_loop_circuits.json`
+  midio la cadena de host (`crazy(ks, rot(c))`, T24: operandos cruzados), que
+  a su vez cae a 10 valores estacionarios (rot tiene periodo 10). BOLGE-CRYPT
+  v0.6 desplegado NO se ve afectado: su keystream lo deriva Python.
+- DS/B/Q por acumulador: la busqueda no termina en 10 min con side_cap>=12.
