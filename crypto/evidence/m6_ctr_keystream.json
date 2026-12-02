@@ -1,0 +1,83 @@
+{
+ "claim_status": "DEMONSTRATED",
+ "milestone": "M6 keystream por contador: periodo largo en la VM + descifrado correcto",
+ "date": "2026-12-02",
+ "design": {
+  "state": "x (celda ks), c (celda c)",
+  "per_byte": "k = crazy(x, MASK); out = in + k (cipher) | in + DEC - k (decipher); x = add(left(x, 3), c); c = add(c, 1)",
+  "MASK": 9841,
+  "DEC": 39424,
+  "k_max": 39365,
+  "seeds": {
+   "x": 42,
+   "c": 15
+  }
+ },
+ "why": "La cadena anterior (ks = crazy(c, ks); c = crazy(ONE, c)) cae a periodo 1-2. Toda composicion de las biyecciones de una palabra (rot, crazy(59048,x), crazy(x,29524)) tiene ciclo <= 30; hace falta acarreo. kit_add es exacto sin desborde y suma mod 59048 al desbordar, asi que el contador recorre 1..59048.",
+ "machines": {
+  "cipher": {
+   "ir_ops": 337,
+   "calls": 636,
+   "flags": 160,
+   "trace_ops": 337,
+   "layout_cells": 7322,
+   "min_addr": 48974,
+   "max_addr": 58690,
+   "hell_sha256": "4f3599fdf988121487fc95f2c3cc37bd3c16da47d56d1fe8c5c063dbc4579b33",
+   "exec_edge": {
+    "input_bytes": 8,
+    "status": "HALT",
+    "steps": 1137788,
+    "match": true
+   }
+  },
+  "decipher": {
+   "ir_ops": 454,
+   "calls": 909,
+   "flags": 175,
+   "trace_ops": 454,
+   "layout_cells": 10306,
+   "min_addr": 47470,
+   "max_addr": 58690,
+   "hell_sha256": "86c7ac6215266c442ef801ced0981b002e2be1ce224df44860f707f2df424740",
+   "exec_edge": {
+    "input_bytes": 8,
+    "status": "HALT",
+    "steps": 2352342,
+    "match": true
+   }
+  }
+ },
+ "roundtrip_machine_to_machine": {
+  "bytes": 1024,
+  "data_sha256": "e75809e0d15667ce44e6aa5c64689a4917b245eb0920094ff0b017dc0612a17a",
+  "cipher": {
+   "status": "HALT",
+   "steps": 145040980,
+   "steps_per_byte": 141642,
+   "match_model": true,
+   "wall_s": 28.4
+  },
+  "decipher": {
+   "status": "HALT",
+   "steps": 300507702,
+   "steps_per_byte": 293465,
+   "wall_s": 59.2
+  },
+  "roundtrip_equal": true,
+  "fill_and_a0_invariant_64B": true
+ },
+ "keystream_model": {
+  "x0": 42,
+  "c0": 15,
+  "period": 590480,
+  "period_lower_bound": null,
+  "chi2_byte": 162,
+  "chi2_diff1": 1550,
+  "chi2_diff2": 801,
+  "max_k": 39365
+ },
+ "keystream_note": "chi2 con gl=255: ~255 es lo esperado para una fuente uniforme. El byte es uniforme; las diferencias a 1-2 pasos conservan sesgo (correlacion serial), medido y no corregido. No es un cifrado con garantias criptograficas.",
+ "compare_chain_acc": "evidence/m6_acc_emitter.json (cadena anterior: cipher 2960 celdas 256/256; decipher 6082 celdas, solo el primer byte correcto)",
+ "method": "layout_run.py: layout LMAO cargado en memoria, estado post-instalador. No es una imagen Classic instalable: el layout excede el presupuesto del instalador."
+}

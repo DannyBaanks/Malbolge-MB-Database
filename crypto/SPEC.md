@@ -235,3 +235,46 @@ verificacion simbolica del IR, que no ve la emision):
   a su vez cae a 10 valores estacionarios (rot tiene periodo 10). BOLGE-CRYPT
   v0.6 desplegado NO se ve afectado: su keystream lo deriva Python.
 - DS/B/Q por acumulador: la busqueda no termina en 10 min con side_cap>=12.
+
+## 7c. M6 — keystream por contador (2026-12-02, `--ks ctr`)
+
+Sustituye la cadena de §7b (periodo 1-2). Por que hace falta acarreo: toda
+composicion de las tres biyecciones de una palabra (`rot`, `crazy(59048, x)`,
+`crazy(x, 29524)`) tiene ciclo <= 30 (busqueda exhaustiva hasta longitud 6); las
+no biyectivas colapsan. `kit_add` es exacto sin desborde y suma mod 59048
+(acarreo circular) al desbordar.
+
+Estado `(x, c)` en las celdas `ks` y `c`. Por byte (`crypto/ks_counter.py`):
+
+    k   = crazy(x, MASK)          MASK = 9841 (trit 1 en 0..8, 0 en 9) -> k <= 39365
+    out = in + k                  (cipher; sin desborde)
+    out = in + 39424 - k          (decipher; 39424 = 154*256 >= k, sin desborde)
+    x   = add(left(x, 3), c)
+    c   = add(c, 1)
+
+Esto arregla tambien el descifrado (§7b: `x + 256 - ks` se envolvia mod 59049).
+La autoverificacion simbolica cubre 24 estados `(x, c)` x 257 entradas, incluidos
+los de desborde (la anterior solo probaba la semilla).
+
+Medido (`python3 crypto/m6_ctr_evidence.py`, `evidence/m6_ctr_keystream.json`,
+`--acc`, semillas x=42 c=15):
+
+| maquina | ops IR | celdas layout | pasos/byte |
+|---|---|---|---|
+| cipher ctr | 337 | 7.322 | 141.642 |
+| decipher ctr | 454 | 10.306 | 293.465 |
+| (§7b) cipher cadena | — | 2.960 | — |
+| (§7b) decipher cadena | — | 6.082 | solo 1er byte correcto |
+
+- Ejecucion real (layout_run): 8 bytes de borde OK en ambos modos; ida y vuelta
+  maquina->maquina **1024/1024**; invariante a relleno y a0.
+- Keystream (modelo = semantica del IR): periodo del estado **590.480**
+  (10 x 59.048); chi^2 del byte 162 (gl=255, uniforme); diferencias a 1 y 2
+  pasos 1.550 y 801: queda correlacion serial, medida y no corregida. No es un
+  cifrado con garantias criptograficas.
+
+**Coste / NOT_DEMONSTRATED:** el contador y la mezcla son dos sumas mas (~105
+ops cada una) y dos copias de vuelta: cipher 2,5x celdas respecto a §7b. Sigue
+muy por encima del presupuesto del instalador (~1.000 celdas): no hay imagen
+Classic instalable de M6. La cadena antigua queda como `--ks chain` (por defecto)
+para reproducir la evidencia de §7b.
