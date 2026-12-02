@@ -189,3 +189,92 @@ maquina especializada es resolver el presupuesto del instalador:
   (c) o acceptance de imagenes multi-imagen por contenedor.
 Estimacion: ~39-45 gates de encapsulación (circuitos +1/-1 duales + test de
 contador) => ~1.000-1.300 celdas, en el filo del presupuesto medido.
+
+## 7b. M6 — emisor por acumulador y primera ejecucion real (2026-12-02)
+
+Evidencia: `evidence/m6_acc_emitter.json` (regenerable: `python3 crypto/m6_acc_evidence.py`).
+
+**Correccion de la palanca del muro.** El emisor de referencia no gasta 22
+celdas/gate: medido con LMAO gasta 35,2 celdas/op (1.090 celdas / 31 ops). Los
+dos emisores pagan lo mismo por llamada (~12 celdas); el coste lo decide
+cuantas llamadas se emiten por op, y eso lo deciden las COPIAS: `gate(a, b)`
+escribe sobre b, asi que cada b todavia vivo se copia (3-5 llamadas extra).
+Compartir flags no ataca eso (la referencia usa el mismo esquema de flags).
+
+**Emisor por acumulador** (`acc_search.py` -> `acc_programs.json`,
+`acc_emitter.py`, `machine_loop.py --acc`): Dijkstra exacto sobre tablas de
+verdad por trit con el modelo de coste del emisor; los valores vivos (input,
+ks, G, P, selector del ripple) solo entran como operando a. El selector del
+ripple depende solo de (G, P) y se comparte entre los 9 pasos.
+
+| Maquina M6 | celdas | llamadas | ejecucion real |
+|---|---|---|---|
+| cipher, emisor original | 5.565 | 468 | 8/8 bytes, HALT (759.526 pasos) |
+| cipher, `--acc` | **2.960** (-47 %) | 253 | **256/256 bytes**, HALT (7,2M pasos; 3,3x menos pasos/byte) |
+| decipher, emisor original | 9.710 | 835 | 1/8 bytes (ver abajo) |
+| decipher, `--acc` (resta con kit original) | 6.082 | 526 | 1/8 bytes (ver abajo) |
+
+Ejecucion: `layout_run.py` carga el layout de LMAO en memoria y arranca en el
+estado post-instalador (d=ENTRY, JMP). No es una imagen Classic instalable:
+2.960 celdas siguen por encima del presupuesto (~1.000).
+
+**Bugs encontrados al ejecutar por primera vez** (la M6 solo tenia
+verificacion simbolica del IR, que no ve la emision):
+1. `boolean_operands` daba por booleana toda constante a; TWO no lo es y la
+   copia f1(b) corrompia `gate(2, b_vivo)` (tambien en `machine_hell.py`).
+2. `LOOP_HEAD` se alcanzaba por MOVED sin `R_MOVED`.
+
+**NOT_DEMONSTRATED / FAILED:**
+- decipher: `x + 256 - ks` sobre palabras de 10 trits se envuelve mod 59049
+  (no multiplo de 256) con ks >= 257. La autoverificacion solo probaba
+  ks=semilla. Falla igual con ambos emisores: es de especificacion.
+- keystream en VM: la cadena que emite la maquina
+  (`ks = crazy(c, ks); c = crazy(ONE, c)`) cae a periodo 1-2 en ~3 pasos
+  (21 semillas). El `distinct_in_16 = 16` de `machine_loop_circuits.json`
+  midio la cadena de host (`crazy(ks, rot(c))`, T24: operandos cruzados), que
+  a su vez cae a 10 valores estacionarios (rot tiene periodo 10). BOLGE-CRYPT
+  v0.6 desplegado NO se ve afectado: su keystream lo deriva Python.
+- DS/B/Q por acumulador: la busqueda no termina en 10 min con side_cap>=12.
+
+## 7c. M6 — keystream por contador (2026-12-02, `--ks ctr`)
+
+Sustituye la cadena de §7b (periodo 1-2). Por que hace falta acarreo: toda
+composicion de las tres biyecciones de una palabra (`rot`, `crazy(59048, x)`,
+`crazy(x, 29524)`) tiene ciclo <= 30 (busqueda exhaustiva hasta longitud 6); las
+no biyectivas colapsan. `kit_add` es exacto sin desborde y suma mod 59048
+(acarreo circular) al desbordar.
+
+Estado `(x, c)` en las celdas `ks` y `c`. Por byte (`crypto/ks_counter.py`):
+
+    k   = crazy(x, MASK)          MASK = 9841 (trit 1 en 0..8, 0 en 9) -> k <= 39365
+    out = in + k                  (cipher; sin desborde)
+    out = in + 39424 - k          (decipher; 39424 = 154*256 >= k, sin desborde)
+    x   = add(left(x, 3), c)
+    c   = add(c, 1)
+
+Esto arregla tambien el descifrado (§7b: `x + 256 - ks` se envolvia mod 59049).
+La autoverificacion simbolica cubre 24 estados `(x, c)` x 257 entradas, incluidos
+los de desborde (la anterior solo probaba la semilla).
+
+Medido (`python3 crypto/m6_ctr_evidence.py`, `evidence/m6_ctr_keystream.json`,
+`--acc`, semillas x=42 c=15):
+
+| maquina | ops IR | celdas layout | pasos/byte |
+|---|---|---|---|
+| cipher ctr | 337 | 7.322 | 141.642 |
+| decipher ctr | 454 | 10.306 | 293.465 |
+| (§7b) cipher cadena | — | 2.960 | — |
+| (§7b) decipher cadena | — | 6.082 | solo 1er byte correcto |
+
+- Ejecucion real (layout_run): 8 bytes de borde OK en ambos modos; ida y vuelta
+  maquina->maquina **1024/1024**; invariante a relleno y a0.
+- Keystream (modelo = semantica del IR): periodo del estado **590.480**
+  (10 x 59.048); chi^2 del byte 162 (gl=255, uniforme); diferencias a 1 y 2
+  pasos 1.550 y 801: queda correlacion serial, medida y no corregida. No es un
+  cifrado con garantias criptograficas.
+
+**Coste / NOT_DEMONSTRATED:** el contador y la mezcla son dos sumas mas (~105
+ops cada una) y dos copias de vuelta: cipher 2,5x celdas respecto a §7b. Sigue
+muy por encima del presupuesto del instalador (~1.000 celdas): no hay imagen
+Classic instalable de M6. La cadena antigua queda como `--ks chain` (por defecto)
+para reproducir la evidencia de §7b.

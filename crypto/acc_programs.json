@@ -1,0 +1,62 @@
+{
+ "D": {
+  "truth": [
+   0,
+   1,
+   2,
+   1,
+   2,
+   0,
+   2,
+   0,
+   1
+  ],
+  "cost_calls": 22,
+  "program": "g(C2,g(T[g(x,g(C2,g(A,g(y,copy(C0)))))],g(x,g(y,g(C0,g(C2,g(A,g(x,copy(C0)))))))))"
+ },
+ "G": {
+  "truth": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   1,
+   0,
+   1,
+   1
+  ],
+  "cost_calls": 13,
+  "program": "g(A,g(C2,g(x,g(y,g(x,g(C1,g(y,copy(C2))))))))"
+ },
+ "P": {
+  "truth": [
+   0,
+   0,
+   1,
+   0,
+   1,
+   0,
+   1,
+   0,
+   0
+  ],
+  "cost_calls": 19,
+  "program": "g(A,g(A,g(T[g(C2,g(x,g(C0,g(C2,g(y,copy(C0))))))],g(x,g(y,copy(C1))))))"
+ },
+ "ripple_step": {
+  "truth": [
+   0,
+   0,
+   1,
+   1,
+   0,
+   1,
+   1,
+   1
+  ],
+  "cost_calls": 11,
+  "program": "g(A,g(g,g(T[g(C2,g(A,g(p,copy(C0))))],t)))",
+  "note": "t = lrot(c,1) consumible; T[...] depende solo de g,p: se comparte entre pasos"
+ }
+}

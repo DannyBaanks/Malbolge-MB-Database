@@ -13,3 +13,4 @@ build/
 runners/malbolge-original/malbolge
 .DS_Store
 Thumbs.db
+crypto/.build/
