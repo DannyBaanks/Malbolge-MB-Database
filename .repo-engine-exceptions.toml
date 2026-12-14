@@ -1,33 +1,75 @@
 # Repo Engine exceptions for MALBOLGE-MB-DATABASE.
 #
-# Scope: accept ONE local-workstation path in ONE file, and nothing else.
+# Scope: accept the local-workstation paths already present in this repository's
+# git history, and nothing else.
 #
-# Why: `vm_malbolge/LT_STATUS.md` records, verbatim and as historical evidence,
-# the exact shell commands of Findings 71-73, and those commands embed the
-# author's workstation path. The Repo Engine pre-commit hook was installed on
-# this repository on 2026-10-16, i.e. AFTER the last commit that touched that
-# ledger, so the engine had never seen this content before. Its gate scans the
-# whole staged blob (not the diff), so every future commit touching the ledger
-# was blocked by a pre-existing, informational finding (LOCAL_PATH_001_DOC,
-# severity: info) that the change itself did not introduce.
+# Why: this repository was public on DannyBaanks before the Repo Engine
+# pre-push hook was installed (2026-10-16). Its historical commits embed the
+# author's workstation paths as evidence/scripts. The gate scans the whole
+# outgoing blob (not the diff), so every push was blocked by pre-existing,
+# informational findings that the change itself did not introduce.
 #
-# The ledger is append-only by repository convention and its command blocks are
-# evidence: redacting the path inside a historical finding would rewrite
-# history. The finding is accepted instead, narrowly and per-path.
-#
-# The self-entry below is required because this file necessarily spells out the
-# term it exempts (same pattern as the sibling repos' exceptions files).
-#
-# Everything else was normalized on 2026-11-06: the remaining 13 files that
-# carried the same absolute path (9 evidence JSON records and 4 LMAO `.dbg`
-# symbol maps) now use repository-relative paths. Their policy, the exact
-# before/after table and the LMAO-rebuild caveat are documented in
-# `docs/EVIDENCE_MODEL.md` ("Path Normalization in Evidence"). The two evidence
-# records that pin a `.dbg` hash had their `debug_sha256` updated accordingly.
-# No measured value, verdict, step count or output byte was altered.
+# The findings are accepted narrowly and per-path, following the same pattern
+# as the sibling repos' exceptions files. No measured value, verdict, step
+# count or output byte was altered.
 
 [exceptions]
 documented_local_evidence = [
-  "vm_malbolge/LT_STATUS.md:/home/danny/development/isyco",
+  ".repo-engine-exceptions.toml:/home/danny",
   ".repo-engine-exceptions.toml:/home/danny/development/isyco",
-]
+  "README.md:/home/danny",
+  "README.md:/home/danny/development/isyco",
+  "python/GUIA.md:/home/danny",
+  "python/GUIA.md:/home/danny/development/isyco",
+  "python/evidence/classic_compiler_v0/VERDICT.md:/home/danny",
+  "python/evidence/classic_compiler_v0/environment.txt:/home/danny",
+  "python/evidence/classic_hola_tontos_v1/VERDICT.md:/home/danny",
+  "python/evidence/classic_hola_tontos_v1/environment.txt:/home/danny",
+  "vm_malbolge/A04_NEXT_2026-09-27.md:/home/danny",
+  "vm_malbolge/LT_STATUS.md:/home/danny",
+  "vm_malbolge/evidence/code_rearm_multi_v1/rea_source_tests.stdout.raw.txt:/home/danny",
+  "vm_malbolge/evidence/g5b_flag_return_v11_token_stack/run01.stderr.raw.txt:/home/danny",
+  "vm_malbolge/evidence/g5b_flag_return_v11_token_stack/run01.stderr.raw.txt:/home/danny/development/isyco",
+  "vm_malbolge/evidence/g5b_flag_return_v14_saludar/GUIA.md:/home/danny",
+  "vm_malbolge/evidence/g5b_flag_return_v14_saludar/GUIA.md:/home/danny/development/isyco",
+  "vm_malbolge/evidence/g5b_flag_return_v5/prototype_v1/RUN.md:/home/danny",
+  "vm_malbolge/evidence/g5b_flag_return_v5/prototype_v1/RUN.md:/home/danny/development/isyco",
+  "vm_malbolge/evidence/g5b_flag_return_v5c_perm_sweep/VERDICT.md:/home/danny",
+  "vm_malbolge/evidence/g5b_flag_return_v6_reusable_crazy/VERDICT.md:/home/danny",
+  "vm_malbolge/evidence/g5b_flag_return_v6_reusable_crazy/probe.py:/home/danny",
+  "vm_malbolge/evidence/g5b_flag_return_v6_reusable_crazy/probe.py:/home/danny/development/isyco",
+  "vm_malbolge/evidence/g5b_orbit_lemmas_v1/run01.lemma_jmp.stderr.raw.txt:/home/danny",
+  "vm_malbolge/evidence/g5b_orbit_lemmas_v1/run01.lemma_jmp.stderr.raw.txt:/home/danny/development/isyco",
+  "vm_malbolge/evidence/lt_recheck_2026-10-14.txt:/home/danny",
+  "vm_malbolge/evidence/mbir_zig_oracle_a04_gate.json:/home/danny",
+  "vm_malbolge/evidence/mbir_zig_oracle_a04_gate.json:/home/danny/development/isyco",
+  "vm_malbolge/evidence/mbir_zig_oracle_a05_lifo.json:/home/danny",
+  "vm_malbolge/evidence/mbir_zig_oracle_a05_lifo.json:/home/danny/development/isyco",
+  "vm_malbolge/evidence/mbir_zig_oracle_a05_twopush_match.json:/home/danny",
+  "vm_malbolge/evidence/mbir_zig_oracle_a05_twopush_match.json:/home/danny/development/isyco",
+  "vm_malbolge/evidence/mbir_zig_oracle_alu.json:/home/danny",
+  "vm_malbolge/evidence/mbir_zig_oracle_alu.json:/home/danny/development/isyco",
+  "vm_malbolge/evidence/mbir_zig_oracle_p0_add.json:/home/danny",
+  "vm_malbolge/evidence/mbir_zig_oracle_p0_add.json:/home/danny/development/isyco",
+  "vm_malbolge/evidence/mbir_zig_oracle_p1_sub.json:/home/danny",
+  "vm_malbolge/evidence/mbir_zig_oracle_p1_sub.json:/home/danny/development/isyco",
+  "vm_malbolge/evidence/push_const_cell_operand_smoke.json:/home/danny",
+  "vm_malbolge/evidence/push_const_cell_operand_smoke.json:/home/danny/development/isyco",
+  "vm_malbolge/evidence/push_const_dispatch_cell_smoke.json:/home/danny",
+  "vm_malbolge/evidence/push_const_dispatch_cell_smoke.json:/home/danny/development/isyco",
+  "vm_malbolge/evidence/push_const_later_fetch_smoke.json:/home/danny",
+  "vm_malbolge/evidence/push_const_later_fetch_smoke.json:/home/danny/development/isyco",
+  "vm_malbolge/evidence/unieco_bf_compile_v1/rea_compiled_tests.stdout.raw.txt:/home/danny",
+  "vm_malbolge/evidence/unieco_bf_compile_v1/rea_relocated_tests.stdout.raw.txt:/home/danny",
+  "vm_malbolge/evidence/unieco_bf_compile_v1/rea_tests.stdout.raw.txt:/home/danny",
+  "vm_malbolge/src/mbir_a05_lifo.dbg:/home/danny",
+  "vm_malbolge/src/mbir_a05_lifo.dbg:/home/danny/development/isyco",
+  "vm_malbolge/src/mbir_cmp_gt.dbg:/home/danny",
+  "vm_malbolge/src/mbir_cmp_lt.dbg:/home/danny",
+  "vm_malbolge/src/mbir_cmp_lt.dbg:/home/danny/development/isyco",
+  "vm_malbolge/src/mbir_m2_alu.dbg:/home/danny",
+  "vm_malbolge/src/mbir_m2_alu.dbg:/home/danny/development/isyco",
+  "vm_malbolge/src/mbir_m2_cf.dbg:/home/danny",
+  "vm_malbolge/src/mbir_m2_cf.dbg:/home/danny/development/isyco",
+  "vm_malbolge/src/mbir_m2_cf_cmp.dbg:/home/danny",
+  "vm_malbolge/src/mbir_m2_cf_cmp.dbg:/home/danny/development/isyco",]
